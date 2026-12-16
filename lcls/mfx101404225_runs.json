@@ -1,0 +1,142 @@
+{
+  "experiment": "mfx101404225",
+  "spread_runs": [
+    {"run": 140, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": null, "epix100_1_scan": null},
+    {"run": 141, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": null, "epix100_1_scan": null},
+    {"run": 142, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": null, "epix100_1_scan": null},
+    {"run": 144, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": null, "epix100_1_scan": "scan_119_127"},
+    {"run": 145, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": null, "epix100_1_scan": "scan_119_127"},
+    {"run": 147, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": null, "epix100_1_scan": "scan_119_127"},
+    {"run": 149, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": null, "epix100_1_scan": "scan_119_127"},
+    {"run": 150, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": null, "epix100_1_scan": "scan_119_127"},
+    {"run": 151, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": null, "epix100_1_scan": "scan_119_127"},
+    {"run": 152, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": null, "epix100_1_scan": "scan_119_127"},
+    {"run": 153, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": null, "epix100_1_scan": "scan_119_127"},
+    {"run": 174, "epix100_0": "runs_174-208", "epix100_0_scan": "scan_163_171", "epix100_1": null, "epix100_1_scan": "scan_163_171"},
+    {"run": 175, "epix100_0": "runs_174-208", "epix100_0_scan": "scan_163_171", "epix100_1": null, "epix100_1_scan": "scan_163_171"},
+    {"run": 176, "epix100_0": "runs_174-208", "epix100_0_scan": "scan_163_171", "epix100_1": null, "epix100_1_scan": "scan_163_171"},
+    {"run": 177, "epix100_0": "runs_174-208", "epix100_0_scan": "scan_163_171", "epix100_1": null, "epix100_1_scan": "scan_163_171"},
+    {"run": 178, "epix100_0": "runs_174-208", "epix100_0_scan": "scan_163_171", "epix100_1": null, "epix100_1_scan": "scan_163_171"},
+    {"run": 179, "epix100_0": "runs_174-208", "epix100_0_scan": "scan_163_171", "epix100_1": null, "epix100_1_scan": "scan_163_171"},
+    {"run": 180, "epix100_0": "runs_174-208", "epix100_0_scan": "scan_163_171", "epix100_1": null, "epix100_1_scan": "scan_163_171"},
+    {"run": 181, "epix100_0": "runs_174-208", "epix100_0_scan": "scan_163_171", "epix100_1": null, "epix100_1_scan": "scan_163_171"},
+    {"run": 182, "epix100_0": "runs_174-208", "epix100_0_scan": "scan_163_171", "epix100_1": null, "epix100_1_scan": "scan_163_171"},
+    {"run": 184, "epix100_0": "runs_174-208", "epix100_0_scan": "scan_163_171", "epix100_1": null, "epix100_1_scan": "scan_163_171"},
+    {"run": 185, "epix100_0": "runs_174-208", "epix100_0_scan": "scan_163_171", "epix100_1": null, "epix100_1_scan": "scan_163_171"},
+    {"run": 197, "epix100_0": "runs_174-208", "epix100_0_scan": "scan_188_196", "epix100_1": null, "epix100_1_scan": "scan_188_196"},
+    {"run": 198, "epix100_0": "runs_174-208", "epix100_0_scan": "scan_188_196", "epix100_1": null, "epix100_1_scan": "scan_188_196"},
+    {"run": 199, "epix100_0": "runs_174-208", "epix100_0_scan": "scan_188_196", "epix100_1": null, "epix100_1_scan": "scan_188_196"},
+    {"run": 202, "epix100_0": "runs_174-208", "epix100_0_scan": "scan_188_196", "epix100_1": null, "epix100_1_scan": "scan_188_196"},
+    {"run": 203, "epix100_0": "runs_174-208", "epix100_0_scan": "scan_188_196", "epix100_1": null, "epix100_1_scan": "scan_188_196"},
+    {"run": 204, "epix100_0": "runs_174-208", "epix100_0_scan": "scan_188_196", "epix100_1": null, "epix100_1_scan": "scan_188_196"},
+    {"run": 205, "epix100_0": "runs_174-208", "epix100_0_scan": "scan_188_196", "epix100_1": null, "epix100_1_scan": "scan_188_196"},
+    {"run": 206, "epix100_0": "runs_174-208", "epix100_0_scan": "scan_188_196", "epix100_1": null, "epix100_1_scan": "scan_188_196"},
+    {"run": 207, "epix100_0": "runs_174-208", "epix100_0_scan": "scan_188_196", "epix100_1": null, "epix100_1_scan": "scan_188_196"},
+    {"run": 208, "epix100_0": "runs_174-208", "epix100_0_scan": "scan_188_196", "epix100_1": null, "epix100_1_scan": "scan_188_196"},
+    {"run": 282, "epix100_0": "runs_282-285", "epix100_0_scan": "scan_272_280", "epix100_1": null, "epix100_1_scan": null},
+    {"run": 284, "epix100_0": "runs_282-285", "epix100_0_scan": "scan_272_280", "epix100_1": null, "epix100_1_scan": null},
+    {"run": 285, "epix100_0": "runs_282-285", "epix100_0_scan": "scan_272_280", "epix100_1": null, "epix100_1_scan": null},
+    {"run": 457, "epix100_0": "runs_457-458", "epix100_0_scan": "scan_410_418", "epix100_1": null, "epix100_1_scan": null},
+    {"run": 458, "epix100_0": "runs_457-458", "epix100_0_scan": "scan_410_418", "epix100_1": null, "epix100_1_scan": null}
+  ],
+  "epix100_0": {
+    "runs_140-153": {
+      "runs": [140, 141, 142, 144, 145, 147, 149, 150, 151, 152, 153],
+      "zoom": [90, 240],
+      "signal_rows": [123, 163],
+      "baseline_rows": [174, 214]
+    },
+    "runs_174-208": {
+      "runs": [174, 175, 176, 177, 178, 179, 180, 181, 182, 184, 185, 197, 198, 199, 202, 203, 204, 205, 206, 207, 208],
+      "zoom": [90, 240],
+      "signal_rows": [125, 165],
+      "baseline_rows": [174, 214]
+    },
+    "runs_282-285": {"runs": [282, 284, 285], "zoom": [90, 140], "signal_rows": [128, 152], "baseline_rows": [164, 188]},
+    "runs_457-458": {"runs": [457, 458], "zoom": [90, 240], "signal_rows": [185, 199], "baseline_rows": [223, 237]}
+  },
+  "epix100_1": {},
+  "dccm_calibration": {
+    "source": "dccm.txt (plot_stack.py energy scans)",
+    "fit_model": "E[eV] = c2*col**2 + c1*col + c0  (c2 = 0 for linear_fit)",
+    "detectors": {
+      "epix100_0": {
+        "description": "Elastic scatter",
+        "scans": {
+          "scan_119_127": {
+            "runs": [119, 120, 121, 122, 123, 124, 125, 126, 127],
+            "energies_eV": [7080, 7090, 7100, 7110, 7120, 7130, 7140, 7150, 7160],
+            "signal_rows": [128, 162],
+            "baseline_rows": [164, 198],
+            "linear_fit": {"c1": 0.15812, "c0": 7071.19, "rms_residual_eV": 0.8, "n_runs": 9},
+            "quadratic_fit": {"c2": 3.379e-05, "c1": 0.13771, "c0": 7073.38, "rms_residual_eV": 0.06, "n_runs": 9}
+          },
+          "scan_163_171": {
+            "runs": [163, 164, 165, 166, 167, 168, 169, 170, 171],
+            "energies_eV": [7080, 7090, 7100, 7110, 7120, 7130, 7140, 7150, 7160],
+            "signal_rows": [128, 162],
+            "baseline_rows": [164, 198],
+            "linear_fit": {"c1": 0.15817, "c0": 7071.34, "rms_residual_eV": 0.77, "n_runs": 9},
+            "quadratic_fit": {"c2": 3.2917e-05, "c1": 0.13834, "c0": 7073.45, "rms_residual_eV": 0.04, "n_runs": 9}
+          },
+          "scan_188_196": {
+            "runs": [188, 189, 190, 191, 192, 193, 194, 195, 196],
+            "energies_eV": [7080, 7090, 7100, 7110, 7120, 7130, 7140, 7150, 7160],
+            "signal_rows": [128, 162],
+            "baseline_rows": [164, 198],
+            "linear_fit": {"c1": 0.15853, "c0": 7071.19, "rms_residual_eV": 0.81, "n_runs": 9},
+            "quadratic_fit": {"c2": 3.272e-05, "c1": 0.1388, "c0": 7073.3, "rms_residual_eV": 0.25, "n_runs": 9}
+          },
+          "scan_272_280": {
+            "runs": [272, 273, 274, 275, 276, 277, 278, 279, 280],
+            "energies_eV": [7080, 7090, 7100, 7110, 7120, 7130, 7140, 7150, 7160],
+            "signal_rows": [128, 162],
+            "baseline_rows": [164, 198],
+            "linear_fit": {"c1": 0.15816, "c0": 7070.64, "rms_residual_eV": 0.81, "n_runs": 9},
+            "quadratic_fit": {"c2": 3.4532e-05, "c1": 0.13706, "c0": 7072.94, "rms_residual_eV": 0.05, "n_runs": 9}
+          },
+          "scan_410_418": {
+            "runs": [410, 411, 412, 413, 414, 415, 416, 417, 418],
+            "energies_eV": [7080, 7090, 7100, 7110, 7120, 7130, 7140, 7150, 7160],
+            "signal_rows": [177, 211],
+            "baseline_rows": [213, 247],
+            "linear_fit": {"c1": 0.15803, "c0": 7070.18, "rms_residual_eV": 0.8, "n_runs": 9},
+            "quadratic_fit": {"c2": 3.4151e-05, "c1": 0.13696, "c0": 7072.52, "rms_residual_eV": 0.05, "n_runs": 9}
+          }
+        }
+      },
+      "epix100_1": {
+        "description": "SEER (spent beam)",
+        "scans": {
+          "scan_119_127": {
+            "runs": [119, 120, 121, 122, 123, 124, 125, 126, 127],
+            "energies_eV": [7080, 7090, 7100, 7110, 7120, 7130, 7140, 7150, 7160],
+            "signal_rows": [163, 193],
+            "baseline_rows": [199, 229],
+            "kind": "hits",
+            "linear_fit": {"c1": -0.15872, "c0": 7181.02, "rms_residual_eV": 0.76, "n_runs": 9},
+            "quadratic_fit": {"c2": 3.2516e-05, "c1": -0.18413, "c0": 7185.12, "rms_residual_eV": 0.05, "n_runs": 9}
+          },
+          "scan_163_171": {
+            "runs": [163, 164, 165, 166, 167, 168, 169, 170, 171],
+            "energies_eV": [7080, 7090, 7100, 7110, 7120, 7130, 7140, 7150, 7160],
+            "signal_rows": [138, 168],
+            "baseline_rows": [174, 204],
+            "kind": "hits",
+            "linear_fit": {"c1": -0.1586, "c0": 7181.02, "rms_residual_eV": 0.75, "n_runs": 9},
+            "quadratic_fit": {"c2": 3.2049e-05, "c1": -0.18366, "c0": 7185.07, "rms_residual_eV": 0.08, "n_runs": 9}
+          },
+          "scan_188_196": {
+            "runs": [188, 189, 190, 191, 192, 193, 194, 195, 196],
+            "energies_eV": [7080, 7090, 7100, 7110, 7120, 7130, 7140, 7150, 7160],
+            "signal_rows": [138, 172],
+            "baseline_rows": [174, 208],
+            "kind": "hits",
+            "linear_fit": {"c1": -0.15888, "c0": 7180.92, "rms_residual_eV": 0.79, "n_runs": 9},
+            "quadratic_fit": {"c2": 3.3906e-05, "c1": -0.18532, "c0": 7185.18, "rms_residual_eV": 0.07, "n_runs": 9}
+          }
+        }
+      }
+    }
+  }
+}
