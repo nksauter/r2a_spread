@@ -11,7 +11,7 @@ quadratic fit: E = 3.2917e-05 col^2 + 0.13834 col + 7073.45 eV   (rms residual 
 
 plot_stack.py --runs 188 189 190 191 192 193 194 195 196 --energies 7080 7090 7100 7110 7120 7130 7140 7150 7160 \
 --det epix100_0 --signal-rows 128 162 --baseline-rows 164 198
-linear fit: E = 0.15853 col + 7071.19 eV   (rms residual 0.81 eV, 9 runs) 
+linear fit: E = 0.15853 col + 7071.19 eV   (rms residual 0.81 eV, 9 runs)
 quadratic fit: E = 3.2720e-05 col^2 + 0.13880 col + 7073.30 eV   (rms residual 0.25 eV, 9 runs)
 
 plot_stack.py --runs 272 273 274 275 276 277 278 279 280 --energies 7080 7090 7100 7110 7120 7130 7140 7150 7160 \
@@ -39,4 +39,3 @@ plot_stack.py --runs 188 189 190 191 192 193 194 195 196 --energies 7080 7090 71
 --det epix100_1 --signal-rows 138 172 --baseline-rows 174 208 --kind hits
 linear fit: E = -0.15888 col + 7180.92 eV   (rms residual 0.79 eV, 9 runs)
 quadratic fit: E = 3.3906e-05 col^2 + -0.18532 col + 7185.18 eV   (rms residual 0.07 eV, 9 runs)
-
