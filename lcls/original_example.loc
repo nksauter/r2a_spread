@@ -1,0 +1,13 @@
+experiment=mfx101404225
+run=141
+detector_address=jungfrau
+spectrum_eV_per_pixel=0.1598
+spectrum_eV_offset=7070.95
+jungfrau.detz_offset=None
+spectrum_required=True
+spectrum_roi_limits=139,148
+spectrum_address=epix100_0
+spectrum_source=hutch
+spectrum_gaussian_fit=True
+spectrum_gaussian_algorithm= *light original
+
