@@ -10,6 +10,9 @@ TICK_ENERGIES = np.arange(7080.0, 7190.0 + 1.0, 10.0)  # eV, orange reference ma
 TICK_SPAN = (4.5, 5.5)  # y extent of each orange mark
 EPIX_TICK_SPAN = (70.0, 90.0)  # y extent of the orange marks in the two right panels
 EPIX_Y_LIMITS = (-5.0, 160.0)  # fixed y-axis interval of the epix panel
+PER_EV_SCALE = 6.0  # about |dcol/dE| (5-7 columns per eV): per-eV panel y = per-column y * this
+ENERGY_Y_LIMITS = tuple(PER_EV_SCALE * lim for lim in EPIX_Y_LIMITS)  # lower right panel
+ENERGY_TICK_SPAN = tuple(PER_EV_SCALE * lim for lim in EPIX_TICK_SPAN)  # its orange marks
 EPIX_COLORS = {"epix100_0": "darkgreen", "epix100_1": "purple"}
 UNTRUSTED_Y = -4.0  # y of the red dots marking untrusted columns in the epix panel
 
@@ -27,18 +30,23 @@ def play_spectra(records, pause=0.1, label=""):
     fixed y limits EPIX_Y_LIMITS.  The NaN gap columns are left blank.
     A small red dot at y = UNTRUSTED_Y marks each untrusted column
     (rec["epix"][name]["untrusted"]) of the detectors shown.
-    Lower right panel: for each epix detector, the downsampled spectrum
-    (rec["epix"][name]["downsampled"], step 7) against its half-integer
-    energies (xenergy), with the same fixed y limits EPIX_Y_LIMITS.
+    Lower right panel: for each epix detector, the spectrum per eV with the
+    step 10 straight line subtracted (rec["epix"][name]["line_subtracted"]; the
+    step 8 energy_spectrum when there is no line) against its half-integer
+    energies (xenergy), with fixed y limits ENERGY_Y_LIMITS (EPIX_Y_LIMITS
+    times PER_EV_SCALE).  The cyan curve is the one-Gaussian fit
+    (rec["epix"][name]["gauss1_curve"], step 9a); title line 2 gives its center
+    and sigma, and the line's slope and y-offset.
     The two upper panels sit above it; the lower left is left empty.
     The red beam-energy line is drawn in all three panels: at beam_eV in the
     lower right, and in the upper right at the column of beam_eV for each
     detector, by its DCCM calibration (rec["epix"][name]["calibration"].column).
     In the right panels it is hidden when off scale or without a calibration.
-    The orange TICK_ENERGIES marks are also drawn in both right panels, from
-    y = EPIX_TICK_SPAN[0] to EPIX_TICK_SPAN[1]: at their energies in the lower
-    right, and in the upper right at their columns for each detector, by its
-    DCCM calibration (none without one).
+    The orange TICK_ENERGIES marks are also drawn in both right panels: in the
+    upper right from y = EPIX_TICK_SPAN[0] to EPIX_TICK_SPAN[1] at their columns
+    for each detector, by its DCCM calibration (none without one); in the lower
+    right over ENERGY_TICK_SPAN (EPIX_TICK_SPAN times PER_EV_SCALE) at their
+    energies.
     A red vertical line marks the energy of the event's dxtbx Beam (beam_eV);
     the blue curve is FormatXTC's Gaussian fit to the spectrum (fit_curve).
     The x limits come from the spectrum alone; the y limits are always Y_LIMITS.
@@ -84,13 +92,15 @@ def play_spectra(records, pause=0.1, label=""):
     epix_axis.set_title("placeholder\nplaceholder")
     down_lines = {name: down_axis.plot([], [], color=color, linewidth=0.8)[0]
                   for name, color in EPIX_COLORS.items()}
+    gauss1_lines = {name: down_axis.plot([], [], color="cyan", linewidth=1.2)[0]
+                    for name in EPIX_COLORS}
     down_beam = down_axis.axvline(0.0, color="red", linewidth=1.5, visible=False)
-    down_axis.vlines(TICK_ENERGIES, *EPIX_TICK_SPAN, color="orange", linewidth=1.5)
+    down_axis.vlines(TICK_ENERGIES, *ENERGY_TICK_SPAN, color="orange", linewidth=1.5)
     down_axis.axhline(0, color="gray", linewidth=0.5, linestyle="--")
     down_axis.set_xlabel("energy (eV)")
-    down_axis.set_ylabel("signal - scaled baseline")
-    down_axis.set_ylim(*EPIX_Y_LIMITS)
-    down_axis.set_title("placeholder")
+    down_axis.set_ylabel("signal - scaled baseline, per eV")
+    down_axis.set_ylim(*ENERGY_Y_LIMITS)
+    down_axis.set_title("placeholder\nplaceholder")
     fig.tight_layout(rect=(0.0, 0.06, 1.0, 1.0))  # leave a strip at the bottom for the button
 
     state = {"paused": False}
@@ -140,7 +150,8 @@ def play_spectra(records, pause=0.1, label=""):
             detail.append("beam (red) %.2f eV%s" % (beam_ev, "" if on_scale else " (off scale)"))
         axis.set_title(head.strip() + "\n" + "    ".join(detail), fontsize=11)
         epix_axis.set_title(_draw_epix(epix_axis, epix_lines, epix_dots, rec["epix"]), fontsize=11)
-        down_axis.set_title(_draw_downsampled(down_axis, down_lines, rec["epix"]), fontsize=11)
+        down_axis.set_title(_draw_energy_spectrum(down_axis, down_lines, gauss1_lines,
+                                                  rec["epix"]), fontsize=11)
         for name, epix_beam in epix_beams.items():
             det = None if rec["epix"] is None else rec["epix"].get(name)
             calibration = None if det is None else det.get("calibration")
@@ -194,18 +205,32 @@ def _draw_epix(epix_axis, epix_lines, epix_dots, epix):
     return "epix spectra (step 4, assembled)\n" + "\n".join(notes)
 
 
-def _draw_downsampled(down_axis, down_lines, epix):
-    """Set the lower right panel's curves (downsampled vs xenergy) from
-    epix_calib output; return its title."""
-    shown = []
+def _draw_energy_spectrum(down_axis, down_lines, gauss1_lines, epix):
+    """Set the lower right panel's curves (line_subtracted, or energy_spectrum
+    without a line, and the one-Gaussian fit vs xenergy) from epix_calib
+    output; return its two-line title."""
+    shown, fits = [], []
     for name, curve in down_lines.items():
         det = None if epix is None else epix.get(name)
-        if det is None or det["downsampled"] is None:
+        if det is None or det["energy_spectrum"] is None:
             curve.set_data([], [])
+            gauss1_lines[name].set_data([], [])
             continue
-        curve.set_data(det["xenergy"], det["downsampled"])
+        line_subtracted = det["line_subtracted"]
+        curve.set_data(det["xenergy"],
+                       det["energy_spectrum"] if line_subtracted is None else line_subtracted)
         down_axis.set_xlim(det["xenergy"][0], det["xenergy"][-1])
-        shown.append("%s (%s)" % (name, EPIX_COLORS[name]))
+        shown.append("%s (%s)%s" % (name, EPIX_COLORS[name],
+                                    " no line" if line_subtracted is None else ""))
+        if det["gauss1_curve"] is None:
+            gauss1_lines[name].set_data([], [])
+            fits.append("%s: (no fit)" % name)
+        else:
+            gauss1_lines[name].set_data(det["xenergy"], det["gauss1_curve"])
+            fits.append("%s: %.2f eV, sigma %.2f; line %.3f/eV %+.1f"
+                        % ((name, det["gauss1_params"][1], det["gauss1_params"][2])
+                           + tuple(det["line_params"])))
     if not shown:
-        return "downsampled: none in this event"
-    return "downsampled to 0.5 eV (step 7, local quadratic fit): " + ", ".join(shown)
+        return "spectrum per eV: none in this event\n"
+    return ("spectrum per eV minus fitted line (step 10): " + ", ".join(shown)
+            + "\nGaussian (cyan): " + "; ".join(fits))

@@ -19,6 +19,7 @@ import os
 
 import numpy as np
 from scipy import constants
+from scipy.optimize import curve_fit
 
 # eV * Angstrom: energy (eV) = EV_ANGSTROM / wavelength (Angstrom); same constant as FormatXTC.EV_CONV
 EV_ANGSTROM = 1e10 * constants.h * constants.c / constants.eV
@@ -81,6 +82,18 @@ class SpreadParams:
         return QuadraticCalibration(name, self.calibration[det]["scans"][name]["quadratic_fit"])
 
 
+SPREAD_PARAMS = {}  # {experiment: SpreadParams}, filled by spread_params
+
+
+def spread_params(experiment):
+    """Factory: the SpreadParams of `experiment` from SPREAD_PARAMS, reading its
+    <experiment>_runs.json from disk (and adding it to SPREAD_PARAMS) only the
+    first time the experiment is asked for."""
+    if experiment not in SPREAD_PARAMS:
+        SPREAD_PARAMS[experiment] = SpreadParams(experiment)
+    return SPREAD_PARAMS[experiment]
+
+
 class QuadraticCalibration:
     """DCCM energy calibration E[eV] = c2*col**2 + c1*col + c0, with col an
     assembled-frame (raw.image(), 773-column) pixel column.
@@ -110,6 +123,20 @@ class QuadraticCalibration:
         delta = np.asarray(energies, dtype=np.float64) - self.c0
         root = np.copysign(np.sqrt(self.c1 ** 2 + 4.0 * self.c2 * delta), self.c1)
         return 2.0 * delta / (self.c1 + root)
+
+    def dcol_denergy(self, columns):
+        """Jacobian |dcol/dE| (columns per eV, float64 array) at the fractional
+        assembled-frame `columns`:
+
+            dE/dcol = 2*c2*col + c1
+            |dcol/dE| = 1 / |2*c2*col + c1|
+
+        A spectrum per column, f(col), becomes a spectrum per eV by
+        f(E) = f(col) * |dcol/dE|, so that the integral over an energy interval
+        equals the sum over its columns.  The absolute value keeps the result
+        positive when eV falls with column (c1 < 0, epix100_1)."""
+        col = np.asarray(columns, dtype=np.float64)
+        return 1.0 / np.abs(2.0 * self.c2 * col + self.c1)
 
 
 EPIX_NAMES = ("epix100_0", "epix100_1")
@@ -147,6 +174,30 @@ def local_polyfit(values, at_columns, npoints=LOCAL_FIT_POINTS, order=LOCAL_FIT_
         nearest = real_columns[np.argsort(np.abs(real_columns - at_col), kind="stable")[:npoints]]
         result[idx] = np.polyfit(nearest - at_col, values[nearest], order)[-1]
     return result
+
+
+def fit_one_gaussian(model, energies, weights):
+    """Least-squares fit of `model` (FormatXTC.gaussian_offset: offset +
+    amplitude*exp(-(E - center)**2 / (2*sigma**2))) to the spectrum `weights`
+    at `energies` (eV), started much as in FormatXTC's "light" Gaussian
+    algorithm: amplitude at the largest weight, sigma 10 eV, offset 0;
+    amplitude and sigma bounded below by 0.  Unlike FormatXTC, the center
+    starts at the energy of the largest weight (not the weighted mean, which
+    negative weights can pull far off) and is bounded to the range of
+    `energies`.
+
+    Returns the fitted (amplitude, center, sigma, offset) array, or None when
+    scipy's curve_fit fails or the starting point is outside the bounds (for
+    example a spectrum with no positive weight).
+    """
+    max_idx = np.argmax(weights)
+    p0 = [weights[max_idx], energies[max_idx], 10.0, 0.0]
+    bounds = ((0, energies.min(), 0, -np.inf), (np.inf, energies.max(), np.inf, np.inf))
+    try:
+        popt, _pcov = curve_fit(model, energies, weights, p0=p0, bounds=bounds)
+    except (RuntimeError, ValueError):  # refinement failed, or p0 outside the bounds
+        return None
+    return popt
 
 
 class RowSum:
@@ -205,7 +256,7 @@ class SpectraFormat:
       params     : its locator parameters (fmt.params)
       dsource    : the psana DataSource it opened (fmt._ds).  Its runs() generator
                    was used up by FormatXTC; reach runs via fmt.get_run_from_index.
-      jparams    : SpreadParams for the experiment (<experiment>_runs.json)
+      jparams    : SpreadParams for the experiment (spread_params: shared, read once)
       runs       : run numbers covered
       num_events : number of events
       label      : "experiment run N detector", for titles
@@ -215,7 +266,7 @@ class SpectraFormat:
         self.fmt = fmt
         self.params = fmt.params
         self.dsource = fmt._ds
-        self.jparams = SpreadParams(self.params.experiment)
+        self.jparams = spread_params(self.params.experiment)  # JSON read once per experiment
         self.runs = sorted(fmt.run_mapping)
         self.num_events = fmt.get_num_images()
         self.label = "%s run %s %s" % (self.params.experiment, ",".join(map(str, self.runs)),
@@ -294,6 +345,23 @@ class SpectraFormat:
                      least-squares quadratic through the 7 nearest real (not NaN)
                      columns of assembled (local_polyfit)
                      (xpxls and downsampled are None without a calibration)
+          energy_spectrum: downsampled converted from per column to per eV,
+                     downsampled * |dcol/dE| at xpxls (QuadraticCalibration.dcol_denergy),
+                     minus the one-Gaussian fit's offset when that fit succeeds;
+                     None without a calibration
+          gauss1_params: one-Gaussian fit to energy_spectrum (fit_one_gaussian):
+                     (amplitude, center, sigma, offset), eV for center and sigma;
+                     offset is 0, having been subtracted from energy_spectrum
+          gauss1_curve: that Gaussian (FormatXTC.gaussian_offset) at xenergy
+                     (gauss1_params and gauss1_curve are None without a
+                     calibration or when the fit fails)
+          line_params: (slope per eV, y-offset at xenergy[0]) of a straight line
+                     fitted (np.polyfit) to energy_spectrum - gauss1_curve, the
+                     Gaussian held fixed
+          line_curve: that line at xenergy
+          line_subtracted: energy_spectrum - line_curve
+                     (line_params, line_curve, line_subtracted are None
+                     without gauss1_params)
         The value for a detector is None if it has no ROI group for the run,
         is not in the run, or has no data in this event.
         Returns None (nothing read) when the event's run is not one of the
@@ -385,9 +453,51 @@ class SpectraFormat:
             downsampled = local_polyfit(assembled, det["xpxls"])
             det["downsampled"] = downsampled
 
-        # step 8: apply the jacobian to convert f(pxl) to f(Energy)
+        # step 8: apply the jacobian to convert f(pxl) to f(Energy): "energy_spectrum", the
+        # downsampled spectrum (per column) times |dcol/dE| at xpxls, so per eV
+        for det in result.values():
+            if det is None:
+                continue
+            if det["calibration"] is None:
+                det["energy_spectrum"] = None
+                continue
+            det["energy_spectrum"] = det["downsampled"] * det["calibration"].dcol_denergy(det["xpxls"])
+
         # step 9: fit 2-gaussian model, with Compton peak centered around 7020.
+        # step 9a (first trial): a one-Gaussian model, fitted as FormatXTC's "light" algorithm
+        # does (fit_one_gaussian), to energy_spectrum vs xenergy: "gauss1_params" (amplitude,
+        # center, sigma, offset) and "gauss1_curve", the model at xenergy.  The fitted offset is
+        # then subtracted from energy_spectrum, so the stored offset (gauss1_params[3]) is 0
+        for det in result.values():
+            if det is None:
+                continue
+            det["gauss1_params"] = det["gauss1_curve"] = None
+            if det["energy_spectrum"] is None:
+                continue
+            popt = fit_one_gaussian(self.fmt.gaussian_offset, det["xenergy"], det["energy_spectrum"])
+            if popt is not None:
+                det["energy_spectrum"] = det["energy_spectrum"] - popt[3]  # remove the fitted offset
+                popt[3] = 0.0  # ... so the model's offset is now 0
+                det["gauss1_params"] = popt
+                det["gauss1_curve"] = self.fmt.gaussian_offset(det["xenergy"], *popt)
+
         # step 10: test different restraints like diff(compton, elastic)
+        # step 10 (as done): with the elastic Gaussian held fixed, fit a straight line to the
+        # residual energy_spectrum - gauss1_curve (np.polyfit, degree 1, in E - xenergy[0]):
+        # "line_params" (slope per eV, y-offset at xenergy[0]), "line_curve" (the line at
+        # xenergy), and "line_subtracted" = energy_spectrum - line_curve
+        for det in result.values():
+            if det is None:
+                continue
+            det["line_params"] = det["line_curve"] = det["line_subtracted"] = None
+            if det["gauss1_params"] is None:
+                continue
+            ene_rel = det["xenergy"] - det["xenergy"][0]
+            slope, y_offset = np.polyfit(ene_rel, det["energy_spectrum"] - det["gauss1_curve"], 1)
+            det["line_params"] = (slope, y_offset)
+            det["line_curve"] = slope * ene_rel + y_offset
+            det["line_subtracted"] = det["energy_spectrum"] - det["line_curve"]
+
         # step 11: expect correlation between them as linear.
         # step 12: subtract the Compton model to give best estimated spectrum
         # step 13: enforce positivity as max(0,signal)
@@ -404,7 +514,8 @@ class SpectraFormat:
         Gaussian (FormatXTC.gaussian_offset) at the spectrum energies; both None
         when no fit was made.  epix is {name: dict(calib, signal, baseline,
         spectrum, assembled, untrusted, calibration, energies, xenergy, xpxls,
-        downsampled) or None} for both epix detectors, or None if the run is not
+        downsampled, energy_spectrum, gauss1_params, gauss1_curve, line_params, line_curve,
+        line_subtracted) or None} for both epix detectors, or None if the run is not
         in "spread_runs" (see epix_calib).
         """
         stop = self.num_events if last is None else min(last + 1, self.num_events)
