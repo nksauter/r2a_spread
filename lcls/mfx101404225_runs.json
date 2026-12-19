@@ -53,7 +53,15 @@
       "baseline_rows": [174, 214]
     },
     "runs_282-285": {"runs": [282, 284, 285], "zoom": [90, 140], "signal_rows": [128, 152], "baseline_rows": [164, 188]},
-    "runs_457-458": {"runs": [457, 458], "zoom": [90, 240], "signal_rows": [185, 199], "baseline_rows": [223, 237]}
+    "runs_457-458": {"runs": [457, 458], "zoom": [90, 240], "signal_rows": [185, 199], "baseline_rows": [223, 237]},
+    "untrusted_columns": {
+      "note": "columns in the det.raw.image() (assembled, 773-column) frame; includes the gap columns 384-388",
+      "source": "three-spectrometer/untrusted.py (list 'elastic')",
+      "columns": [
+        0, 1, 2, 3, 4, 5, 6, 7, 76, 90, 96, 97, 162, 192, 193, 288, 289, 290, 348, 384, 385, 386, 387, 388, 389, 390, 391, 392, 485, 486, 567, 581, 582, 677,
+        678
+      ]
+    }
   },
   "epix100_1": {},
   "dccm_calibration": {

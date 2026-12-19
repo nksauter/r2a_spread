@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import os
 
+import numpy as np
 from scipy import constants
 
 # eV * Angstrom: energy (eV) = EV_ANGSTROM / wavelength (Angstrom); same constant as FormatXTC.EV_CONV
@@ -31,6 +32,9 @@ class SpreadParams:
       runs        : {run number: spread_runs entry}, e.g. {140: {"run": 140,
                     "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", ...}}
       roi_groups  : {detector: {group name: {"runs", "zoom", "signal_rows", "baseline_rows"}}}
+      untrusted_columns : {detector: sorted list of untrusted columns, assembled
+                    (raw.image()) frame}, from the detector's "untrusted_columns"
+                    entry; empty list if it has none
       calibration : {detector: {"description", "scans": {scan name: {..., "linear_fit",
                     "quadratic_fit"}}}}  (from "dccm_calibration")
       fit_model   : text of the calibration model, E[eV] = c2*col**2 + c1*col + c0
@@ -51,8 +55,11 @@ class SpreadParams:
         dccm = content.get("dccm_calibration", {})
         self.fit_model = dccm.get("fit_model")
         self.calibration = dccm.get("detectors", {})
-        self.roi_groups = {det: groups for det, groups in content.items()
-                           if det not in ("experiment", "spread_runs", "dccm_calibration")}
+        detectors = {det: dict(groups) for det, groups in content.items()
+                     if det not in ("experiment", "spread_runs", "dccm_calibration")}
+        self.untrusted_columns = {det: sorted(groups.pop("untrusted_columns", {}).get("columns", []))
+                                  for det, groups in detectors.items()}
+        self.roi_groups = detectors  # what is left under each detector: the ROI groups
 
     def roi_group(self, det, run):
         """ROI group of `run` for detector `det` (signal_rows, baseline_rows, ...), or None."""
@@ -66,6 +73,36 @@ class SpreadParams:
 
 
 EPIX_NAMES = ("epix100_0", "epix100_1")
+# epix100 calib arrays (704x768) are assembled by psana raw.image() into 709x773 by inserting
+# 5 empty rows at 352-356 and 5 empty columns at 384-388 (checked on run 141, epix100_0)
+GAP_COLUMN = 384  # first assembled-frame gap column
+GAP_WIDTH = 5     # number of gap columns
+
+
+def assemble_columns(values):
+    """1D calib-frame array (768 columns) -> assembled frame (773 columns).
+
+    The GAP_WIDTH gap columns starting at GAP_COLUMN are NaN; assembled
+    column numbers are those of raw.image() and the DCCM energy calibration.
+    """
+    return np.insert(np.asarray(values, dtype=np.float64), GAP_COLUMN,
+                     np.full(GAP_WIDTH, np.nan))
+
+
+class RowSum:
+    """Sum over an inclusive range of rows of a 2D detector array.
+
+    Attributes:
+      rows   : (first, last) row numbers summed, inclusive
+      nrows  : number of rows summed (last - first + 1)
+      values : 1D float64 array, one sum per column
+    """
+
+    def __init__(self, array, rows):
+        first, last = rows
+        self.rows = (first, last)
+        self.nrows = last - first + 1
+        self.values = np.sum(array[first:last + 1], axis=0, dtype=np.float64)
 
 
 def wavelength_to_energy(wavelength):
@@ -155,11 +192,26 @@ class SpectraFormat:
         return self._detectors[key]
 
     def epix_calib(self, index):
-        """{name: calib array (704x768, unassembled) or None} for each of EPIX_NAMES.
+        """{name: dict or None} for each of EPIX_NAMES.
 
-        None if the detector is not in the run, or has no data in this event.
+        Each dict holds
+          calib    : calib array (704x768, unassembled)
+          signal   : RowSum over the signal_rows of the run's ROI group
+                     (e.g. "runs_140-153" in the JSON, via SpreadParams.roi_group)
+          baseline : RowSum over the baseline_rows of that ROI group
+          spectrum : 1D (768) baseline-subtracted signal,
+                     signal.values - baseline.values * signal.nrows / baseline.nrows
+                     (the baseline per row, scaled to the number of signal rows)
+          assembled: spectrum in the assembled frame (773 columns, NaN at the gap
+                     columns 384-388); see assemble_columns
+          untrusted: the detector's untrusted columns, assembled frame
+                     (SpreadParams.untrusted_columns; [] if none)
+        The value for a detector is None if it has no ROI group for the run,
+        is not in the run, or has no data in this event.
         Returns None (nothing read) when the event's run is not one of the
         "spread_runs" in the JSON file (self.jparams.runs).
+        JSON row numbers are in the assembled image frame; the ROIs (all rows
+        < 352, above the gap rows 352-356) are the same rows in the calib frame.
         """
         # step 0: Start with raw datasource from the psana experiment and run
         run = self.fmt.get_run_from_index(index)
@@ -178,17 +230,43 @@ class SpectraFormat:
                 arrays[name] = None if det is None or evt is None else det.raw.calib(evt)
 
         # step 2: squash the signal and baseline ROIs to 1D
-        # step 3: apply weighted baseline subtraction
-        # step 4: Remove untrusted pixels (spikes)
-        # step 5: compute begin and end limits in units of half integer eV
-        # step 6: compute pxl fractional values for the intended eV spectrum, using cubic spline and max(0,signal)
-        # step 7: apply the jacobian to convert f(pxl) to f(Energy)
-        # step 8: fit 2-gaussian model, with Compton peak centered around 7020.
-        # step 9: test different restraints like diff(compton, elastic)
-        # step 10: expect correlation between them as linear.
-        # step 11: subtract the Compton model to give best estimated spectrum
+        result = {}
+        for name in EPIX_NAMES:
+            if arrays[name] is None:
+                result[name] = None
+                continue
+            roi = self.jparams.roi_group(name, run.runnum)  # not None: step 1 read the array
+            result[name] = dict(calib=arrays[name],
+                                signal=RowSum(arrays[name], roi["signal_rows"]),
+                                baseline=RowSum(arrays[name], roi["baseline_rows"]))
 
-        return arrays
+        # step 3: apply weighted baseline subtraction
+        for det in result.values():
+            if det is None:
+                continue
+            signal, baseline = det["signal"], det["baseline"]
+            # the two ROIs may hold different numbers of rows: scale the baseline sum to the signal's
+            det["spectrum"] = signal.values - baseline.values * (signal.nrows / baseline.nrows)
+
+        # step 4: assemble the 1D spectrum so that it models the 5-pixel gap
+        for det in result.values():
+            if det is not None:
+                det["assembled"] = assemble_columns(det["spectrum"])
+        for name, det in result.items():
+            if det is not None:
+                det["untrusted"] = self.jparams.untrusted_columns.get(name, [])
+
+        # step 5: Remove untrusted pixels (spikes)
+        # step 6: compute begin and end limits in units of half integer eV
+        # step 7: compute pxl fractional values for the intended eV spectrum, using cubic spline
+        # step 8: apply the jacobian to convert f(pxl) to f(Energy)
+        # step 9: fit 2-gaussian model, with Compton peak centered around 7020.
+        # step 10: test different restraints like diff(compton, elastic)
+        # step 11: expect correlation between them as linear.
+        # step 12: subtract the Compton model to give best estimated spectrum
+        # step 13: enforce positivity as max(0,signal)
+
+        return result
 
     def iterate_spectra(self, first=0, last=None):
         """Yield dict(index, total, timestamp, energies, weights, beam_eV, fit_params,
@@ -198,8 +276,9 @@ class SpectraFormat:
         None for events without a beam.  fit_params is FormatXTC's Gaussian fit
         (amplitude, center, sigma, offset) for this event, and fit_curve that
         Gaussian (FormatXTC.gaussian_offset) at the spectrum energies; both None
-        when no fit was made.  epix is {name: calib array or None} for both epix
-        detectors, or None if the run is not in "spread_runs" (see epix_calib).
+        when no fit was made.  epix is {name: dict(calib, signal, baseline,
+        spectrum, assembled, untrusted) or None} for both epix detectors, or None if the
+        run is not in "spread_runs" (see epix_calib).
         """
         stop = self.num_events if last is None else min(last + 1, self.num_events)
         for index in range(first, stop):

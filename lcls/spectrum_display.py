@@ -5,16 +5,34 @@ import matplotlib.pyplot as plt
 from matplotlib.widgets import Button
 import numpy as np
 
+Y_LIMITS = (-0.5, 10.0)  # fixed y-axis interval for every event
+TICK_ENERGIES = np.arange(7080.0, 7180.0 + 1.0, 10.0)  # eV, orange reference marks
+TICK_SPAN = (4.5, 5.5)  # y extent of each orange mark
+EPIX_Y_LIMITS = (-5.0, 160.0)  # fixed y-axis interval of the epix panel
+EPIX_COLORS = {"epix100_0": "darkgreen", "epix100_1": "purple"}
+UNTRUSTED_Y = -4.0  # y of the red dots marking untrusted columns in the epix panel
+
 
 def play_spectra(records, pause=0.1, label=""):
     """Show each spectrum in one window, replacing it every `pause` seconds.
 
     records: iterable of dicts as made by SpectraFormat.iterate_spectra
              (index, total, timestamp, energies, weights, beam_eV, fit_params,
-             fit_curve).
+             fit_curve, epix).
+    Left panel: the FormatXTC spectrum, described below.
+    Right panel: for each epix detector, the baseline-subtracted 1D spectrum
+    from SpectraFormat.epix_calib in the assembled frame
+    (rec["epix"][name]["assembled"], step 4) against assembled column, with
+    fixed y limits EPIX_Y_LIMITS.  The NaN gap columns are left blank.
+    A small red dot at y = UNTRUSTED_Y marks each untrusted column
+    (rec["epix"][name]["untrusted"]) of the detectors shown.
     A red vertical line marks the energy of the event's dxtbx Beam (beam_eV);
     the blue curve is FormatXTC's Gaussian fit to the spectrum (fit_curve).
-    The axis limits come from the spectrum alone; the fit is clipped to them.
+    The x limits come from the spectrum alone; the y limits are always Y_LIMITS.
+    The fit is clipped to them.  The x-axis label gives the number of pixels
+    (spectrum points) in the event's spectrum.
+    Orange vertical bars (y from TICK_SPAN[0] to TICK_SPAN[1]) mark every
+    10 eV from 7080 to 7180 eV (TICK_ENERGIES), as a fixed energy reference.
     The x range is always the spectrum's energy range; a beam energy outside
     it is not drawn, and the title says "off scale".
     Title: line 1 = run label, event, timestamp; line 2 = fit and beam.
@@ -23,14 +41,26 @@ def play_spectra(records, pause=0.1, label=""):
     Stops early if the window is closed.  Returns the number of events shown.
     """
     plt.ion()
-    fig, axis = plt.subplots(figsize=(10, 5))
+    fig, (axis, epix_axis) = plt.subplots(1, 2, figsize=(14, 5))
     (line,) = axis.plot([], [], color="black", linewidth=0.8)
     (fit_line,) = axis.plot([], [], color="blue", linewidth=1.2)
     beam_line = axis.axvline(0.0, color="red", linewidth=1.5, visible=False)
     axis.axhline(0, color="gray", linewidth=0.5, linestyle="--")
     axis.set_xlabel("energy (eV)")
     axis.set_ylabel("spectrum weight")
+    axis.set_ylim(*Y_LIMITS)
+    axis.vlines(TICK_ENERGIES, *TICK_SPAN, color="orange", linewidth=1.5)
     axis.set_title("placeholder\nplaceholder")  # reserve room for the two-line title
+    epix_lines = {name: epix_axis.plot([], [], color=color, linewidth=0.8)[0]
+                  for name, color in EPIX_COLORS.items()}
+    epix_dots = {name: epix_axis.plot([], [], color="red", marker="o", markersize=2.5,
+                                      linestyle="none")[0]
+                 for name in EPIX_COLORS}
+    epix_axis.axhline(0, color="gray", linewidth=0.5, linestyle="--")
+    epix_axis.set_xlabel("assembled column (pixel)")
+    epix_axis.set_ylabel("signal - scaled baseline")
+    epix_axis.set_ylim(*EPIX_Y_LIMITS)
+    epix_axis.set_title("placeholder\nplaceholder")
     fig.tight_layout(rect=(0.0, 0.06, 1.0, 1.0))  # leave a strip at the bottom for the button
 
     state = {"paused": False}
@@ -56,14 +86,12 @@ def play_spectra(records, pause=0.1, label=""):
         if weights is None:
             line.set_data([], [])
             head += "  (no spectrum)"
+            axis.set_xlabel("energy (eV)")
         else:
             line.set_data(energies, weights)
-            # limits from the spectrum only, so an odd beam energy cannot rescale the plot
-            ene_lo, ene_hi = float(np.min(energies)), float(np.max(energies))
-            wts_lo, wts_hi = float(np.min(weights)), float(np.max(weights))
-            margin = 0.05 * ((wts_hi - wts_lo) or 1.0)
-            axis.set_xlim(ene_lo, ene_hi)
-            axis.set_ylim(min(wts_lo, 0.0) - margin, wts_hi + margin)
+            # x limits from the spectrum only, so an odd beam energy cannot rescale the plot
+            axis.set_xlim(float(np.min(energies)), float(np.max(energies)))
+            axis.set_xlabel("energy (eV)    [%d pixels in x]" % len(energies))
         if rec["fit_curve"] is None:
             fit_line.set_data([], [])
             detail.append("(no fit)")
@@ -81,6 +109,7 @@ def play_spectra(records, pause=0.1, label=""):
             beam_line.set_visible(on_scale)
             detail.append("beam (red) %.2f eV%s" % (beam_ev, "" if on_scale else " (off scale)"))
         axis.set_title(head.strip() + "\n" + "    ".join(detail), fontsize=11)
+        epix_axis.set_title(_draw_epix(epix_axis, epix_lines, epix_dots, rec["epix"]), fontsize=11)
         fig.canvas.draw_idle()
         plt.pause(pause)
         while state["paused"] and plt.fignum_exists(fig.number):
@@ -88,3 +117,26 @@ def play_spectra(records, pause=0.1, label=""):
         shown += 1
     plt.ioff()
     return shown
+
+
+def _draw_epix(epix_axis, epix_lines, epix_dots, epix):
+    """Set the epix panel's curves and untrusted-column dots from epix_calib
+    output; return its title."""
+    notes = []
+    for name, curve in epix_lines.items():
+        det = None if epix is None else epix.get(name)
+        if det is None:
+            curve.set_data([], [])
+            epix_dots[name].set_data([], [])
+            continue
+        epix_dots[name].set_data(det["untrusted"], np.full(len(det["untrusted"]), UNTRUSTED_Y))
+        assembled = det["assembled"]
+        curve.set_data(np.arange(len(assembled)), assembled)
+        epix_axis.set_xlim(0, len(assembled) - 1)
+        notes.append("%s (%s): signal rows %d-%d, baseline rows %d-%d"
+                     % ((name, EPIX_COLORS[name]) + det["signal"].rows + det["baseline"].rows))
+    if epix is None:
+        return "epix: not a spread run\n"
+    if not notes:
+        return "epix: no data in this event\n"
+    return "epix spectra (step 4, assembled)\n" + "\n".join(notes)
