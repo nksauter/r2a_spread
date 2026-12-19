@@ -1,0 +1,59 @@
+Inverting the DCCM energy calibration: why the formula is exact
+==============================================================
+
+Code: QuadraticCalibration.column() in
+$MODULES/r2a_spread/lcls/spectrum_processing.py (2026-12-19)
+
+The calibration is  E = c2*col**2 + c1*col + c0  (col = assembled-frame column).
+To find the column of an energy E, write delta = E - c0 and solve
+
+    c2*col**2 + c1*col - delta = 0
+
+Textbook quadratic formula (the root on the detector, for c1 > 0):
+
+    col = (-c1 + sqrt(D)) / (2*c2),     D = c1**2 + 4*c2*delta
+
+Multiply numerator and denominator by the conjugate (c1 + sqrt(D)).
+The numerator becomes
+
+    (-c1 + sqrt(D)) * (c1 + sqrt(D)) = D - c1**2 = 4*c2*delta
+
+so
+
+    col = 4*c2*delta / (2*c2*(c1 + sqrt(D)))
+        = 2*delta / (c1 + sqrt(D))
+
+This is the same number as the textbook root, not an approximation.  Unlike
+the textbook form it does not divide by c2, so it stays defined as c2 -> 0,
+where it becomes delta/c1, the linear answer.  For these calibrations
+(c2 ~ 3.3e-5, |c1| ~ 0.14-0.19) 4*c2*delta is much smaller than c1**2, so
+the result stays close to that linear answer.
+
+Sign of c1
+----------
+The form above assumes c1 > 0 (epix100_0: eV rises with column).  For
+epix100_1 (SEER, spent beam) eV falls with column, c1 < 0, and the root on
+the detector is the other one, (-c1 - sqrt(D)) / (2*c2).  Applying the same
+conjugate step to it gives 2*delta / (c1 - sqrt(D)).  Both cases are one
+formula if sqrt(D) takes the sign of c1:
+
+    col = 2*delta / (c1 + sign(c1)*sqrt(D))
+
+    code: 2.0 * delta / (c1 + np.copysign(np.sqrt(c1**2 + 4*c2*delta), c1))
+
+This always picks the root nearest the linear answer delta/c1.  The other
+root lies near col = -c1/c2: about -4000 for epix100_0 and about +5600 for
+epix100_1, far off the 0-772 column range.
+
+Numerical check
+---------------
+Converting every assembled column 0-772 to eV and back, with every
+quadratic fit in mfx101404225_runs.json, gives back the original columns
+within 3.3e-12 pixels (floating-point rounding):
+
+    epix100_0: scan_119_127, scan_163_171, scan_188_196, scan_272_280, scan_410_418
+    epix100_1: scan_119_127, scan_163_171, scan_188_196
+
+np.roots agrees with this for epix100_0.  For epix100_1, the textbook root
+with "+" (and the larger np.roots root) is the root off the detector, so it
+is wrong there.
