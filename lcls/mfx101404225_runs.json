@@ -3,15 +3,15 @@
   "spread_runs": [
     {"run": 140, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": null, "epix100_1_scan": null},
     {"run": 141, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": null, "epix100_1_scan": null},
-    {"run": 142, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": null, "epix100_1_scan": null},
-    {"run": 144, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": null, "epix100_1_scan": "scan_119_127"},
-    {"run": 145, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": null, "epix100_1_scan": "scan_119_127"},
-    {"run": 147, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": null, "epix100_1_scan": "scan_119_127"},
-    {"run": 149, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": null, "epix100_1_scan": "scan_119_127"},
-    {"run": 150, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": null, "epix100_1_scan": "scan_119_127"},
-    {"run": 151, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": null, "epix100_1_scan": "scan_119_127"},
-    {"run": 152, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": null, "epix100_1_scan": "scan_119_127"},
-    {"run": 153, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": null, "epix100_1_scan": "scan_119_127"},
+    {"run": 142, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": "runs_142-153", "epix100_1_scan": "scan_119_127"},
+    {"run": 144, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": "runs_142-153", "epix100_1_scan": "scan_119_127"},
+    {"run": 145, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": "runs_142-153", "epix100_1_scan": "scan_119_127"},
+    {"run": 147, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": "runs_142-153", "epix100_1_scan": "scan_119_127"},
+    {"run": 149, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": "runs_142-153", "epix100_1_scan": "scan_119_127"},
+    {"run": 150, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": "runs_142-153", "epix100_1_scan": "scan_119_127"},
+    {"run": 151, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": "runs_142-153", "epix100_1_scan": "scan_119_127"},
+    {"run": 152, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": "runs_142-153", "epix100_1_scan": "scan_119_127"},
+    {"run": 153, "epix100_0": "runs_140-153", "epix100_0_scan": "scan_119_127", "epix100_1": "runs_142-153", "epix100_1_scan": "scan_119_127"},
     {"run": 174, "epix100_0": "runs_174-208", "epix100_0_scan": "scan_163_171", "epix100_1": null, "epix100_1_scan": "scan_163_171"},
     {"run": 175, "epix100_0": "runs_174-208", "epix100_0_scan": "scan_163_171", "epix100_1": null, "epix100_1_scan": "scan_163_171"},
     {"run": 176, "epix100_0": "runs_174-208", "epix100_0_scan": "scan_163_171", "epix100_1": null, "epix100_1_scan": "scan_163_171"},
@@ -63,7 +63,19 @@
       ]
     }
   },
-  "epix100_1": {},
+  "epix100_1": {
+    "runs_142-153": {
+      "runs": [142, 144, 145, 147, 149, 150, 151, 152, 153],
+      "zoom": [50, 300],
+      "signal_rows": [125, 175],
+      "baseline_rows": [180, 190]
+    },
+    "untrusted_columns": {
+      "note": "columns in the det.raw.image() (assembled, 773-column) frame; includes the gap columns 384-388",
+      "source": "three-spectrometer/untrusted_epix100_1.py (list 'elastic')",
+      "columns": [0, 1, 2, 96, 97, 192, 193, 288, 289, 384, 385, 386, 387, 388, 389, 390, 485, 486, 581, 582, 677, 678]
+    }
+  },
   "dccm_calibration": {
     "source": "dccm.txt (plot_stack.py energy scans)",
     "fit_model": "E[eV] = c2*col**2 + c1*col + c0  (c2 = 0 for linear_fit)",

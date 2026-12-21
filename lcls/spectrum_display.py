@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
 from matplotlib.widgets import Button
 import numpy as np
 
@@ -14,6 +15,9 @@ PER_EV_SCALE = 6.0  # about |dcol/dE| (5-7 columns per eV): per-eV panel y = per
 ENERGY_Y_LIMITS = tuple(PER_EV_SCALE * lim for lim in EPIX_Y_LIMITS)  # lower right panel
 ENERGY_TICK_SPAN = tuple(PER_EV_SCALE * lim for lim in EPIX_TICK_SPAN)  # its orange marks
 EPIX_COLORS = {"epix100_0": "darkgreen", "epix100_1": "purple"}
+# detectors drawn in the upper right (assembled column) panel; epix100_1 (SEER) is left out
+# because its energy runs backwards with column
+ASSEMBLED_PANEL_DETECTORS = ("epix100_0",)
 UNTRUSTED_Y = -4.0  # y of the red dots marking untrusted columns in the epix panel
 
 
@@ -24,7 +28,8 @@ def play_spectra(records, pause=0.1, label=""):
              (index, total, timestamp, energies, weights, beam_eV, fit_params,
              fit_curve, epix).
     Left panel: the FormatXTC spectrum, described below.
-    Right panel: for each epix detector, the baseline-subtracted 1D spectrum
+    Right panel: for each detector in ASSEMBLED_PANEL_DETECTORS (epix100_0
+    only; the backwards SEER epix100_1 is left out), the baseline-subtracted 1D spectrum
     from SpectraFormat.epix_calib in the assembled frame
     (rec["epix"][name]["assembled"], step 4) against assembled column, with
     fixed y limits EPIX_Y_LIMITS.  The NaN gap columns are left blank.
@@ -35,8 +40,9 @@ def play_spectra(records, pause=0.1, label=""):
     step 8 energy_spectrum when there is no line) against its half-integer
     energies (xenergy), with fixed y limits ENERGY_Y_LIMITS (EPIX_Y_LIMITS
     times PER_EV_SCALE).  The cyan curve is the one-Gaussian fit
-    (rec["epix"][name]["gauss1_curve"], step 9a); title line 2 gives its center
-    and sigma, and the line's slope and y-offset.
+    (rec["epix"][name]["gauss1_curve"], step 9a); a legend in the upper left
+    gives its center and sigma, the line's slope and y-offset, and the
+    epix100_0 - epix100_1 center difference (delta-E) when both are fitted.
     The two upper panels sit above it; the lower left is left empty.
     The red beam-energy line is drawn in all three panels: at beam_eV in the
     lower right, and in the upper right at the column of beam_eV for each
@@ -76,15 +82,15 @@ def play_spectra(records, pause=0.1, label=""):
     axis.set_ylim(*Y_LIMITS)
     axis.vlines(TICK_ENERGIES, *TICK_SPAN, color="orange", linewidth=1.5)
     axis.set_title("placeholder\nplaceholder")  # reserve room for the two-line title
-    epix_lines = {name: epix_axis.plot([], [], color=color, linewidth=0.8)[0]
-                  for name, color in EPIX_COLORS.items()}
+    epix_lines = {name: epix_axis.plot([], [], color=EPIX_COLORS[name], linewidth=0.8)[0]
+                  for name in ASSEMBLED_PANEL_DETECTORS}
     epix_dots = {name: epix_axis.plot([], [], color="red", marker="o", markersize=2.5,
                                       linestyle="none")[0]
-                 for name in EPIX_COLORS}
+                 for name in ASSEMBLED_PANEL_DETECTORS}
     epix_beams = {name: epix_axis.axvline(0.0, color="red", linewidth=1.5, visible=False)
-                  for name in EPIX_COLORS}
+                  for name in ASSEMBLED_PANEL_DETECTORS}
     epix_ticks = {name: epix_axis.vlines([], *EPIX_TICK_SPAN, color="orange", linewidth=1.5)
-                  for name in EPIX_COLORS}
+                  for name in ASSEMBLED_PANEL_DETECTORS}
     epix_axis.axhline(0, color="gray", linewidth=0.5, linestyle="--")
     epix_axis.set_xlabel("assembled column (pixel)")
     epix_axis.set_ylabel("signal - scaled baseline")
@@ -208,8 +214,12 @@ def _draw_epix(epix_axis, epix_lines, epix_dots, epix):
 def _draw_energy_spectrum(down_axis, down_lines, gauss1_lines, epix):
     """Set the lower right panel's curves (line_subtracted, or energy_spectrum
     without a line, and the one-Gaussian fit vs xenergy) from epix_calib
-    output; return its two-line title."""
-    shown, fits = [], []
+    output; return its two-line title.  The x limits span the energies of all
+    the spectra drawn.  The Gaussian fit results go in a legend anchored in
+    the upper left corner: one entry per detector drawn (its spectrum's colour,
+    center, sigma, line slope and y-offset), then, when both epix100_0 and
+    epix100_1 have a fit, delta-E = center(epix100_0) - center(epix100_1)."""
+    shown, ene_ranges, handles, labels, centers = [], [], [], [], {}
     for name, curve in down_lines.items():
         det = None if epix is None else epix.get(name)
         if det is None or det["energy_spectrum"] is None:
@@ -219,18 +229,29 @@ def _draw_energy_spectrum(down_axis, down_lines, gauss1_lines, epix):
         line_subtracted = det["line_subtracted"]
         curve.set_data(det["xenergy"],
                        det["energy_spectrum"] if line_subtracted is None else line_subtracted)
-        down_axis.set_xlim(det["xenergy"][0], det["xenergy"][-1])
+        ene_ranges.append((np.min(det["xenergy"]), np.max(det["xenergy"])))
         shown.append("%s (%s)%s" % (name, EPIX_COLORS[name],
                                     " no line" if line_subtracted is None else ""))
+        handles.append(curve)
         if det["gauss1_curve"] is None:
             gauss1_lines[name].set_data([], [])
-            fits.append("%s: (no fit)" % name)
+            labels.append("%s: (no fit)" % name)
         else:
             gauss1_lines[name].set_data(det["xenergy"], det["gauss1_curve"])
-            fits.append("%s: %.2f eV, sigma %.2f; line %.3f/eV %+.1f"
-                        % ((name, det["gauss1_params"][1], det["gauss1_params"][2])
-                           + tuple(det["line_params"])))
+            centers[name] = det["gauss1_params"][1]
+            labels.append("%s: %.2f eV, sigma %.2f; line %.3f/eV %+.1f"
+                          % ((name, det["gauss1_params"][1], det["gauss1_params"][2])
+                             + tuple(det["line_params"])))
+    old_legend = down_axis.get_legend()
+    if old_legend is not None:
+        old_legend.remove()
     if not shown:
         return "spectrum per eV: none in this event\n"
-    return ("spectrum per eV minus fitted line (step 10): " + ", ".join(shown)
-            + "\nGaussian (cyan): " + "; ".join(fits))
+    down_axis.set_xlim(min(lo for lo, _ in ene_ranges), max(hi for _, hi in ene_ranges))
+    if "epix100_0" in centers and "epix100_1" in centers:
+        handles.append(Line2D([], [], linestyle="none"))
+        labels.append("delta-E (epix100_0 - epix100_1): %+.2f eV"
+                      % (centers["epix100_0"] - centers["epix100_1"]))
+    down_axis.legend(handles, labels, loc="upper left", fontsize=9)
+    return ("spectrum per eV minus fitted line (step 10)\n" + ", ".join(shown)
+            + "; Gaussian fits in cyan")
